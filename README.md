@@ -40,21 +40,16 @@ npm run dev              # http://localhost:5173
 ## قاعدة البيانات
 راجع `supabase/README.md`: إنشاء مشروع، إعداد الدخول بالهاتف، وتنفيذ `0001_foundation.sql`.
 
-## النشر على Cloudflare Pages
+## النشر على Cloudflare (Workers مع الملفات الثابتة)
 1. ارفع هذا المجلد إلى مستودع GitHub جديد (مثلاً `atasil-nasil`).
-2. Cloudflare ← **Workers & Pages ← Create ← Pages ← Connect to Git** واختر المستودع.
-3. الإعدادات:
-   - Framework preset: **Vite** (أو None)
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Environment variables: المتغيرات أعلاه + `NODE_VERSION` = `20`
-4. كل رفع إلى الفرع `main` ينشر تلقائياً. وفروع الاختبار تحصل على رابط معاينة.
-5. افتح `/status` على الموقع المنشور: يجب أن ترى «الاتصال بقاعدة البيانات: يعمل ✓».
-
-### بيئتان منفصلتان
-- **Production** (فرع `main`): متغيرات مشروع Supabase الإنتاجي.
-- **Preview** (بقية الفروع): متغيرات مشروع Supabase التجريبي.
-اضبط ذلك من إعدادات Cloudflare (Production / Preview) كل واحدة بقيمها.
+2. Cloudflare ← **العمال والصفحات ← إنشاء ← استيراد مستودع Git** واختر المستودع.
+3. إعدادات البناء:
+   - أمر البناء: `npm run build`
+   - أمر النشر: `npx wrangler deploy`
+   - **متغيرات البناء** (إعدادات ← البناء ← المتغيرات والأسرار): `VITE_SUPABASE_URL` و`VITE_SUPABASE_ANON_KEY` و`VITE_APP_ENV`
+4. ملف `wrangler.jsonc` في جذر المشروع يعرّف مجلد `dist` ويفعّل توجيه الصفحة الواحدة (SPA). **قيمة `name` يجب أن تطابق اسم العامل في Cloudflare.**
+5. كل رفع إلى الفرع `main` ينشر تلقائياً. القيم تُدمج وقت البناء، فبعد تغيير أي متغير أعد البناء.
+6. افتح `/status` على الموقع المنشور: يجب أن ترى «الاتصال بقاعدة البيانات: يعمل ✓».
 
 ## فحص الجودة التلقائي (CI)
 `.github/workflows/ci.yml` يشغّل عند كل رفع: فحص الأنواع ← الاختبارات ← البناء.
