@@ -1,0 +1,67 @@
+.shell {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--nav-h) + 24px + env(safe-area-inset-bottom, 0px));
+}
+
+.shell__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--primary);
+  color: #fff;
+  padding: calc(max(env(safe-area-inset-top, 0px), 20px) + 4px) 16px 16px;
+  border-radius: 0 0 26px 26px;
+}
+.shell__logo {
+  border-radius: 13px;
+}
+.shell__title {
+  margin: 0;
+  color: #fff;
+  font-size: 20px;
+}
+.shell__sub {
+  color: #d3ebeb;
+  font-size: 13px;
+  font-weight: 700;
+}
+.shell__main {
+  padding-top: 6px;
+}
+
+/* شريط التنقل: يُوسَّط بـ margin وليس transform، حتى لا تؤثر عليه أي حركة لاحقاً */
+.shell__nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--app-max);
+  display: flex;
+  justify-content: space-around;
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -6px 22px rgba(0, 51, 102, 0.14);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+}
+.nav__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 4px 6px;
+  color: #3f525c;
+  text-decoration: none;
+  font-size: 22px;
+  line-height: 1.3;
+}
+.nav__item small {
+  font-size: 12px;
+  font-weight: 800;
+}
+.nav__item--active {
+  color: var(--primary);
+  box-shadow: inset 0 3px 0 var(--accent);
+}
