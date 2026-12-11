@@ -1,7 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
-import type { AppRole } from '@/lib/roles';
+import { hasRole, isAdmin, type AppRole } from '@/lib/roles';
 import '@/styles/auth.css';
+import '@/styles/commerce.css';
 
 const ROLE_LABELS: Record<AppRole, string> = {
   customer: 'زبون',
@@ -20,6 +21,8 @@ export function AccountPage() {
     navigate('/login', { replace: true });
   }
 
+  const roles = account?.roles ?? [];
+
   return (
     <section className="auth-card">
       <h1 className="auth-title">حسابي</h1>
@@ -30,21 +33,40 @@ export function AccountPage() {
           <dt>رقم الهاتف</dt>
           <dd className="auth-ltr">{account.phone || '—'}</dd>
           <dt>الصلاحيات</dt>
-          <dd>
-            {account.roles.length
-              ? account.roles.map((r) => ROLE_LABELS[r]).join('، ')
-              : '—'}
-          </dd>
+          <dd>{roles.length ? roles.map((r) => ROLE_LABELS[r]).join('، ') : '—'}</dd>
         </dl>
       ) : (
-        <p className="auth-error">
-          تعذّر تحميل بيانات الحساب. تأكد أن سكربت Supabase (الخطوة 2) انفّذ.
-        </p>
+        <p className="auth-error">تعذّر تحميل بيانات الحساب.</p>
       )}
-      <Link className="auth-link" to="/change-password">
-        تغيير كلمة السر
+
+      <Link className="menu-link" to="/orders">
+        📦 طلباتي
       </Link>
-      <button className="auth-btn auth-btn--ghost" type="button" onClick={onSignOut}>
+      <Link className="menu-link" to="/addresses">
+        📍 عناوين التوصيل
+      </Link>
+      {(hasRole(roles, 'store_manager') || isAdmin(roles)) && (
+        <Link className="menu-link" to="/store">
+          🏪 لوحة المتجر
+        </Link>
+      )}
+      {(hasRole(roles, 'driver') || isAdmin(roles)) && (
+        <Link className="menu-link" to="/driver">
+          🛵 لوحة السائق
+        </Link>
+      )}
+      {isAdmin(roles) && (
+        <Link className="menu-link" to="/admin">
+          ⚙️ لوحة الإدارة
+        </Link>
+      )}
+      <Link className="menu-link" to="/change-password">
+        🔑 تغيير كلمة السر
+      </Link>
+      <Link className="menu-link" to="/status">
+        🩺 حالة النظام
+      </Link>
+      <button type="button" className="auth-btn auth-btn--ghost" onClick={() => void onSignOut()}>
         تسجيل الخروج
       </button>
     </section>

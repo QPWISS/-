@@ -1,13 +1,15 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useCart } from '@/features/cart/CartContext';
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? 'nav__item nav__item--active' : 'nav__item';
 }
 
-/** هيكل التطبيق: ترويسة + محتوى + تبويب سفلي (الرئيسية، الحالة، الحساب). */
+/** هيكل التطبيق: ترويسة + محتوى + تبويب سفلي (الرئيسية، السلة، طلباتي، الحساب). */
 export function AppShell() {
   const { session } = useAuth();
+  const { count } = useCart();
 
   return (
     <div className="shell">
@@ -29,9 +31,13 @@ export function AppShell() {
           <span aria-hidden="true">🏠</span>
           <small>الرئيسية</small>
         </NavLink>
-        <NavLink to="/status" className={navClass}>
-          <span aria-hidden="true">🩺</span>
-          <small>الحالة</small>
+        <NavLink to="/cart" className={navClass}>
+          <span aria-hidden="true">🛒</span>
+          <small>{count > 0 ? `السلة (${count})` : 'السلة'}</small>
+        </NavLink>
+        <NavLink to="/orders" className={navClass}>
+          <span aria-hidden="true">📦</span>
+          <small>طلباتي</small>
         </NavLink>
         <NavLink to={session ? '/account' : '/login'} className={navClass}>
           <span aria-hidden="true">👤</span>
