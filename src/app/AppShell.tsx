@@ -1,15 +1,18 @@
 import { NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '@/features/auth/AuthContext';
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? 'nav__item nav__item--active' : 'nav__item';
 }
 
-/** الإطار العام: ترويسة + محتوى + شريط تنقل سفلي، داخل حاوية جوال بعرض 480px. */
+/** هيكل التطبيق: ترويسة + محتوى + تبويب سفلي (الرئيسية، الحالة، الحساب). */
 export function AppShell() {
+  const { session } = useAuth();
+
   return (
     <div className="shell">
       <a className="skip" href="#main">
-        تخطّي إلى المحتوى
+        تخطي إلى المحتوى
       </a>
       <header className="shell__header">
         <img src="/icon-192.png" alt="" width={44} height={44} className="shell__logo" />
@@ -29,6 +32,10 @@ export function AppShell() {
         <NavLink to="/status" className={navClass}>
           <span aria-hidden="true">🩺</span>
           <small>الحالة</small>
+        </NavLink>
+        <NavLink to={session ? '/account' : '/login'} className={navClass}>
+          <span aria-hidden="true">👤</span>
+          <small>{session ? 'حسابي' : 'دخول'}</small>
         </NavLink>
       </nav>
     </div>

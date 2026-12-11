@@ -90,3 +90,8 @@
   margin: 0;
   font-weight: 700;
 }
+
+/* تبويب سفلي بثلاث خانات */
+.shell__nav {
+  grid-template-columns: repeat(3, 1fr);
+}
