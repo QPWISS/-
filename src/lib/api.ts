@@ -6,6 +6,7 @@ export function sb() {
 }
 
 const ERRORS: Record<string, string> = {
+  out_of_store_area: 'هذا الموقع خارج نطاق توصيل المتجر.',
   not_authenticated: 'سجّل الدخول أولاً.',
   account_blocked: 'هذا الحساب موقوف.',
   store_not_found: 'المتجر غير متاح.',
