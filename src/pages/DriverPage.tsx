@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useSettings } from '@/features/settings/useSettings';
 import { sb, rows, setOrderStatus } from '@/lib/api';
+import { logAudit } from '@/lib/audit';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { fmtTime, money } from '@/lib/money';
 import { directionsLink } from '@/lib/geo';
@@ -56,7 +57,7 @@ function Card({
 }
 
 export function DriverPage() {
-  const { session } = useAuth();
+  const { session, account } = useAuth();
   const uid = session?.user.id ?? '';
   const { settings } = useSettings();
   const cur = settings?.currency ?? '$';
@@ -81,7 +82,7 @@ export function DriverPage() {
         await sb()
           .from('orders')
           .select('*, stores(name, phone), order_items(*)')
-          .eq('status', 'on_the_way')
+          .in('status', ['ready', 'on_the_way'])
           .eq('driver_id', uid)
           .order('created_at', { ascending: true }),
       ),
@@ -89,8 +90,17 @@ export function DriverPage() {
     8000,
   );
 
-  async function move(id: string, to: 'on_the_way' | 'delivered') {
-    const ok = await act.run(() => setOrderStatus(id, to));
+  async function move(o: Order, to: 'on_the_way' | 'delivered') {
+    const ok = await act.run(async () => {
+      await setOrderStatus(o.id, to);
+      await logAudit({
+        actorName: account?.fullName || account?.phone || 'سائق',
+        action: to === 'on_the_way' ? 'driver_pickup' : 'driver_deliver',
+        entityType: 'orders',
+        entityId: String(o.order_no),
+        details: { order_id: o.id, to },
+      });
+    });
     if (ok) {
       await available.reload();
       await mine.reload();
@@ -105,14 +115,25 @@ export function DriverPage() {
       {mine.loading && <Loading />}
       {(mine.data ?? []).map((o) => (
         <Card key={o.id} o={o} cur={cur}>
-          <button
-            type="button"
-            className="auth-btn"
-            disabled={act.busy}
-            onClick={() => void move(o.id, 'delivered')}
-          >
-            تم التسليم واستلمت المبلغ
-          </button>
+          {o.status === 'ready' ? (
+            <button
+              type="button"
+              className="auth-btn"
+              disabled={act.busy}
+              onClick={() => void move(o, 'on_the_way')}
+            >
+              استلمت الطلب (مُعيّن لك)
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="auth-btn"
+              disabled={act.busy}
+              onClick={() => void move(o, 'delivered')}
+            >
+              تم التسليم واستلمت المبلغ
+            </button>
+          )}
         </Card>
       ))}
       {!mine.loading && (mine.data ?? []).length === 0 && (
@@ -126,7 +147,7 @@ export function DriverPage() {
             type="button"
             className="auth-btn"
             disabled={act.busy}
-            onClick={() => void move(o.id, 'on_the_way')}
+            onClick={() => void move(o, 'on_the_way')}
           >
             استلمت الطلب
           </button>

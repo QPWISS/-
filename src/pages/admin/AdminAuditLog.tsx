@@ -8,8 +8,12 @@ const ACTION_LABELS: Record<string, string> = {
   update_settings: 'تحديث الإعدادات',
   change_currency: 'تغيير العملة',
   update_price: 'تعديل سعر',
-  update_order: 'تحديث طلب',
-  update_role: 'تعديل صلاحية',
+  update_order: 'تحديث حالة طلب',
+  assign_driver: 'تعيين سائق لطلب',
+  driver_pickup: 'استلام طلب من السائق',
+  driver_deliver: 'تسليم طلب من السائق',
+  update_role: 'تعديل صلاحية مستخدم',
+  update_user_block: 'حظر/فك حظر مستخدم',
 };
 
 function formatTime(iso: string) {

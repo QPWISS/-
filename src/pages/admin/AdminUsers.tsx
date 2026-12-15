@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { sb } from '@/lib/api';
+import { logAudit } from '@/lib/audit';
 import { normalizePhone } from '@/lib/phone';
 import { isSuperAdmin, type AppRole } from '@/lib/roles';
 import { useAction } from '@/lib/useLoad';
@@ -23,6 +24,7 @@ const ROLE_BUTTONS: Array<{ role: AppRole; label: string; superOnly: boolean }> 
 export function AdminUsers() {
   const { account } = useAuth();
   const superAdmin = account ? isSuperAdmin(account.roles) : false;
+  const actorName = account?.fullName || account?.phone || 'مدير النظام';
   const [phone, setPhone] = useState('');
   const [user, setUser] = useState<FoundUser | null | undefined>(undefined);
   const act = useAction();
@@ -51,6 +53,13 @@ export function AdminUsers() {
         p_grant: grant,
       });
       if (error) throw error;
+      await logAudit({
+        actorName,
+        action: 'update_role',
+        entityType: 'users',
+        entityId: user.phone,
+        details: { user_name: user.full_name, role, grant },
+      });
       await find(user.phone);
     });
   }
@@ -63,6 +72,13 @@ export function AdminUsers() {
         p_blocked: blocked,
       });
       if (error) throw error;
+      await logAudit({
+        actorName,
+        action: 'update_user_block',
+        entityType: 'users',
+        entityId: user.phone,
+        details: { user_name: user.full_name, blocked },
+      });
       await find(user.phone);
     });
   }
