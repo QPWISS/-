@@ -21,6 +21,14 @@ const ROLE_BUTTONS: Array<{ role: AppRole; label: string; superOnly: boolean }> 
   { role: 'admin', label: 'مدير', superOnly: true },
 ];
 
+const ROLE_AR: Record<string, string> = {
+  customer: 'زبون',
+  driver: 'سائق',
+  store_manager: 'مدير متجر',
+  admin: 'مدير',
+  super_admin: 'المدير العام',
+};
+
 export function AdminUsers() {
   const { account } = useAuth();
   const superAdmin = account ? isSuperAdmin(account.roles) : false;
@@ -47,12 +55,44 @@ export function AdminUsers() {
   async function setRole(role: AppRole, grant: boolean) {
     if (!user) return;
     await act.run(async () => {
-      const { error } = await sb().rpc('admin_set_role', {
-        p_phone: user.phone,
-        p_role: role,
-        p_grant: grant,
-      });
-      if (error) throw error;
+      if (role === 'driver') {
+        if (grant) {
+          // السائق فقط تنشال عنه صفة الزبون
+          if (user.roles.includes('customer')) {
+            await sb().rpc('admin_set_role', {
+              p_phone: user.phone,
+              p_role: 'customer',
+              p_grant: false,
+            });
+          }
+          const { error } = await sb().rpc('admin_set_role', {
+            p_phone: user.phone,
+            p_role: 'driver',
+            p_grant: true,
+          });
+          if (error) throw error;
+        } else {
+          const { error } = await sb().rpc('admin_set_role', {
+            p_phone: user.phone,
+            p_role: 'driver',
+            p_grant: false,
+          });
+          if (error) throw error;
+          await sb().rpc('admin_set_role', {
+            p_phone: user.phone,
+            p_role: 'customer',
+            p_grant: true,
+          });
+        }
+      } else {
+        const { error } = await sb().rpc('admin_set_role', {
+          p_phone: user.phone,
+          p_role: role,
+          p_grant: grant,
+        });
+        if (error) throw error;
+      }
+
       await logAudit({
         actorName,
         action: 'update_role',
@@ -106,7 +146,9 @@ export function AdminUsers() {
         <section className="auth-card">
           <strong>{user.full_name}</strong>
           <span className="auth-ltr">{user.phone}</span>
-          <p className="auth-muted">الصلاحيات: {user.roles.join('، ') || '—'}</p>
+          <p className="auth-muted">
+            الصلاحيات: {user.roles.map((r) => ROLE_AR[r] ?? r).join('، ') || 'زبون'}
+          </p>
           {user.blocked && <p className="auth-error">الحساب موقوف.</p>}
           <div className="row">
             {ROLE_BUTTONS.map((r) => {

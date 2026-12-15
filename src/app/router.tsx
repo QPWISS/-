@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from './AppShell';
 import { RouteError } from './RouteError';
 import { HomePage } from '@/pages/HomePage';
@@ -18,6 +18,18 @@ import { DriverPage } from '@/pages/DriverPage';
 import { AdminPage } from '@/pages/AdminPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { RequireRole } from '@/features/auth/RequireRole';
+import { useAuth } from '@/features/auth/AuthContext';
+import { hasRole, isAdmin } from '@/lib/roles';
+
+function HomeRoute() {
+  const { account } = useAuth();
+  const roles = account?.roles ?? [];
+
+  if (!isAdmin(roles) && hasRole(roles, 'driver')) {
+    return <Navigate to="/driver" replace />;
+  }
+  return <HomePage />;
+}
 
 export const router = createBrowserRouter([
   {
@@ -25,7 +37,7 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <HomePage /> },
+      { index: true, element: <HomeRoute /> },
       { path: 'status', element: <StatusPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
