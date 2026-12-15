@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useSettings } from '@/features/settings/useSettings';
 import { isSuperAdmin } from '@/lib/roles';
 import { Tabs } from '@/components/common';
+import { AdminAuditLog } from '@/pages/admin/AdminAuditLog';
 import { AdminCategories } from '@/pages/admin/AdminCategories';
 import { AdminOrders } from '@/pages/admin/AdminOrders';
 import { AdminSettings } from '@/pages/admin/AdminSettings';
@@ -11,7 +12,7 @@ import { AdminUsers } from '@/pages/admin/AdminUsers';
 import '@/styles/auth.css';
 import '@/styles/commerce.css';
 
-type Tab = 'orders' | 'stores' | 'categories' | 'users' | 'settings';
+type Tab = 'orders' | 'stores' | 'categories' | 'users' | 'settings' | 'audit';
 
 export function AdminPage() {
   const { account } = useAuth();
@@ -26,7 +27,10 @@ export function AdminPage() {
     { id: 'categories', label: 'الأقسام' },
     { id: 'users', label: 'المستخدمون' },
   ];
-  if (superAdmin) tabs.push({ id: 'settings', label: 'الإعدادات' });
+  if (superAdmin) {
+    tabs.push({ id: 'settings', label: 'الإعدادات' });
+    tabs.push({ id: 'audit', label: 'سجل التدقيق' });
+  }
 
   return (
     <div className="page">
@@ -37,6 +41,7 @@ export function AdminPage() {
       {tab === 'categories' && <AdminCategories />}
       {tab === 'users' && <AdminUsers />}
       {tab === 'settings' && superAdmin && <AdminSettings />}
+      {tab === 'audit' && superAdmin && <AdminAuditLog />}
     </div>
   );
 }
