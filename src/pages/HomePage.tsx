@@ -9,11 +9,53 @@ import { ErrorBox, Loading } from '@/components/common';
 import '@/styles/auth.css';
 import '@/styles/commerce.css';
 
+interface AdItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  link_url: string | null;
+}
+
+interface PharmacyItem {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+}
+
 export function HomePage() {
   const { settings } = useSettings();
   const cur = settings?.currency ?? '$';
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState('');
+
+  const ads = useLoad(
+    async () =>
+      rows<AdItem>(
+        await sb()
+          .from('ads')
+          .select('id, title, subtitle, link_url')
+          .eq('is_active', true)
+          .order('sort')
+          .order('created_at', { ascending: false })
+          .limit(5),
+      ),
+    [],
+  );
+
+  const dutyPharmacies = useLoad(
+    async () =>
+      rows<PharmacyItem>(
+        await sb()
+          .from('pharmacies')
+          .select('id, name, phone, address')
+          .eq('is_active', true)
+          .eq('is_on_duty', true)
+          .order('name'),
+      ),
+    [],
+  );
+
   const cats = useLoad(
     async () =>
       rows<Category>(
@@ -36,6 +78,49 @@ export function HomePage() {
 
   return (
     <div className="page">
+      {(ads.data ?? []).map((ad) => (
+        <div
+          key={ad.id}
+          className="auth-card"
+          style={{
+            background: 'linear-gradient(135deg, #003366, #1a528a)',
+            color: '#fff',
+          }}
+        >
+          <strong style={{ fontSize: 16 }}>📢 {ad.title}</strong>
+          {ad.subtitle && <p style={{ margin: '4px 0 0', opacity: 0.9, fontSize: 13 }}>{ad.subtitle}</p>}
+          {ad.link_url && (
+            <a
+              href={ad.link_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: '#99ccff', fontSize: 13, display: 'inline-block', marginTop: 6 }}
+            >
+              افتح الرابط ←
+            </a>
+          )}
+        </div>
+      ))}
+
+      {(dutyPharmacies.data ?? []).length > 0 && (
+        <section className="auth-card" style={{ borderRight: '4px solid #16a34a' }}>
+          <strong style={{ display: 'block', marginBottom: 6 }}>💊 الصيدليات المناوبة اليوم</strong>
+          {(dutyPharmacies.data ?? []).map((p) => (
+            <div key={p.id} className="store-card__head" style={{ marginTop: 4 }}>
+              <span>
+                {p.name}
+                {p.address ? ` · ${p.address}` : ''}
+              </span>
+              {p.phone && (
+                <a className="auth-link auth-ltr" href={`tel:${p.phone}`}>
+                  {p.phone}
+                </a>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
       <input
         className="auth-input"
         type="search"

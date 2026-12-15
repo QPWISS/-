@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { sb, rows, setOrderStatus } from '@/lib/api';
 import { logAudit } from '@/lib/audit';
+import { useOrdersRealtime } from '@/lib/realtime';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { fmtTime, money } from '@/lib/money';
 import { STATUS_LABELS, type Order, type OrderStatus } from '@/lib/types';
@@ -148,7 +149,7 @@ export function AdminOrders({ cur }: { cur: string }) {
           .limit(50),
       ),
     [],
-    15000,
+    20000,
   );
   const driversQ = useLoad(
     async () =>
@@ -160,8 +161,10 @@ export function AdminOrders({ cur }: { cur: string }) {
           .order('updated_at', { ascending: false }),
       ),
     [],
-    15000,
+    20000,
   );
+
+  useOrdersRealtime(() => q.reload(), true);
 
   return (
     <div className="page">

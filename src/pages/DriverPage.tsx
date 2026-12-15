@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useSettings } from '@/features/settings/useSettings';
 import { sb, rows, setOrderStatus } from '@/lib/api';
 import { logAudit } from '@/lib/audit';
+import { playBeep, useOrdersRealtime } from '@/lib/realtime';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { fmtTime, money } from '@/lib/money';
 import { directionsLink } from '@/lib/geo';
@@ -109,7 +110,7 @@ export function DriverPage() {
           .order('created_at', { ascending: true }),
       ),
     [],
-    8000,
+    15000,
   );
 
   const mine = useLoad(
@@ -123,14 +124,20 @@ export function DriverPage() {
           .order('created_at', { ascending: true }),
       ),
     [uid],
-    8000,
+    15000,
   );
+
+  useOrdersRealtime(async () => {
+    await available.reload();
+    await mine.reload();
+  }, true);
 
   const isOnline = shiftQ.data ?? false;
   const balance = walletQ.data ?? 0;
 
   async function toggleShift() {
     const next = !isOnline;
+    if (next) playBeep();
     const ok = await act.run(async () => {
       const { error } = await sb().rpc('set_driver_shift', {
         p_on: next,
