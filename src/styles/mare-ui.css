@@ -1,0 +1,221 @@
+/* واجهة اتصل نصل - تصميم مطابق لملف mare-main بهوية الأزرق والبيج */
+
+.hero-banner {
+  background: linear-gradient(135deg, #003366 0%, #0d4f8b 65%, #1a6bb5 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 18px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 20px rgba(0, 51, 102, 0.18);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-banner__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.hero-banner__sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #dbeeff;
+  line-height: 1.5;
+}
+
+.ad-card {
+  background: #ffffff;
+  border: 1.5px solid #d5e6f7;
+  border-right: 5px solid var(--accent);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+}
+
+.ad-card__title {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.ad-card__sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ad-card__link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.duty-card {
+  background: #f0fdf4;
+  border: 1.5px solid #bbf7d0;
+  border-right: 5px solid #16a34a;
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.duty-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: #14532d;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.duty-card__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px dashed #bbf7d0;
+  font-size: 14px;
+}
+
+.duty-card__item:first-of-type {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.duty-card__call {
+  background: #16a34a;
+  color: #ffffff;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sec-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.cat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 10px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  font-family: inherit;
+  color: var(--primary);
+}
+
+.cat-tile:active {
+  transform: scale(0.97);
+}
+
+.cat-tile--active {
+  border-color: var(--accent);
+  background: #eef6ff;
+  box-shadow: 0 4px 14px rgba(51, 153, 255, 0.2);
+}
+
+.cat-tile__icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.cat-tile__name {
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.store-item {
+  display: block;
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  padding: 13px 14px;
+  margin-bottom: 10px;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: var(--shadow);
+}
+
+.store-item__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.store-item__name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.store-item__desc {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.store-item__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4b5563;
+}
+
+/* نافذة سفلية (Bottom Sheet) لتفاصيل المنتجات */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 20, 40, 0.55);
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet-panel {
+  width: 100%;
+  max-width: var(--app-max);
+  background: #ffffff;
+  border-radius: 22px 22px 0 0;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  max-height: 85dvh;
+  overflow-y: auto;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.2);
+}
