@@ -62,11 +62,14 @@ export function ShopPage() {
         const qty = mine ? (cart.lines.find((l) => l.productId === p.id)?.qty ?? 0) : 0;
         return (
           <div key={p.id} className="product">
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {p.image_url && <img src={p.image_url} alt={p.name} style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} />}
             <div>
               <strong>{p.name}</strong>
               {p.description && <div className="auth-muted">{p.description}</div>}
               <div>{money(p.price, cur)}</div>
             </div>
+          </div>
             {qty > 0 ? (
               <div className="qty">
                 <button type="button" onClick={() => cart.setQty(p.id, qty - 1)} aria-label="إنقاص">
