@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ChangeEvent } from 'react';
 import { sb, rows } from '@/lib/api';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { money } from '@/lib/money';
 import type { Product } from '@/lib/types';
 import { ErrorBox, Loading } from '@/components/common';
+import { compressImage } from '@/lib/imageCompress';
 
 function ProductRow({
   p,
@@ -31,6 +32,32 @@ function ProductRow({
       const { error } = await sb().from('products').delete().eq('id', p.id);
       if (error) throw error;
     });
+    if (ok) await onChanged();
+  }
+
+  async function handleImageUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const ok = await act.run(async () => {
+      const compressed = await compressImage(file);
+      const fileName = `${p.id}-${Date.now()}.jpg`;
+
+      const { error: uploadError } = await sb().storage
+        .from('products')
+        .upload(fileName, compressed);
+
+      if (uploadError) throw uploadError;
+
+      const { data } = sb().storage.from('products').getPublicUrl(fileName);
+      const { error: dbError } = await sb()
+        .from('products')
+        .update({ image_url: data.publicUrl })
+        .eq('id', p.id);
+
+      if (dbError) throw dbError;
+    });
+
     if (ok) await onChanged();
   }
 
@@ -76,6 +103,12 @@ function ProductRow({
         >
           حذف
         </button>
+        <input
+          type="file"
+          accept="image/*"
+          onChange={(e) => void handleImageUpload(e)}
+          disabled={act.busy}
+        />
       </div>
       <ErrorBox message={act.error} />
     </div>

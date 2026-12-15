@@ -56,9 +56,9 @@ export interface Product {
   price: number;
   is_available: boolean;
   sort: number;
-}
+image_url?: string | null;
 
-export interface Address {
+}export interface Address {
   id: string;
   lat: number;
   lng: number;
