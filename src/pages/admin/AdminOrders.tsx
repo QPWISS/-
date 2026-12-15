@@ -15,17 +15,34 @@ interface DriverOption {
   is_online: boolean;
 }
 
+interface PaymentRow {
+  order_id: string;
+  method: string;
+  proof_url: string | null;
+  status: string;
+}
+
+const PAY_BADGE: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'شام كاش · قيد المراجعة', cls: 'badge badge--pending' },
+  approved: { label: 'شام كاش · مؤكد ✓', cls: 'badge badge--ready' },
+  rejected: { label: 'شام كاش · مرفوض', cls: 'badge badge--cancelled' },
+};
+
 function Row({
   o,
   cur,
   actorName,
   drivers,
+  payment,
+  onOpenProof,
   onChanged,
 }: {
   o: Order;
   cur: string;
   actorName: string;
   drivers: DriverOption[];
+  payment?: PaymentRow;
+  onOpenProof: (url: string) => void;
   onChanged: () => Promise<void>;
 }) {
   const [status, setStatus] = useState<OrderStatus>(o.status);
@@ -74,6 +91,27 @@ function Row({
     if (ok) await onChanged();
   }
 
+  async function reviewPay(nextStatus: 'approved' | 'rejected') {
+    const ok = await act.run(async () => {
+      const { error } = await sb().rpc('admin_review_payment', {
+        p_order_id: o.id,
+        p_status: nextStatus,
+      });
+      if (error) throw error;
+      await logAudit({
+        actorName,
+        action: 'review_shamcash',
+        entityType: 'order_payments',
+        entityId: String(o.order_no),
+        details: { status: nextStatus },
+      });
+    });
+    if (ok) await onChanged();
+  }
+
+  const isShamCash = payment?.method === 'shamcash';
+  const payBadge = isShamCash ? PAY_BADGE[payment.status] : null;
+
   return (
     <section className="auth-card">
       <div className="store-card__head">
@@ -85,7 +123,53 @@ function Row({
       <small className="auth-muted">
         {fmtTime(o.created_at)} · {o.customer_name} · {o.customer_phone} · {money(o.total, cur)}
       </small>
-      <div className="row">
+
+      {isShamCash && payBadge && (
+        <div
+          style={{
+            marginTop: 8,
+            padding: 8,
+            borderRadius: 10,
+            background: '#f8fbff',
+            border: '1px solid #d5e6f7',
+          }}
+        >
+          <div className="store-card__head">
+            <span className={payBadge.cls}>{payBadge.label}</span>
+            {payment.proof_url && (
+              <button
+                type="button"
+                className="auth-btn auth-btn--ghost btn-sm"
+                onClick={() => onOpenProof(payment.proof_url!)}
+              >
+                عرض الإيصال 🖼️
+              </button>
+            )}
+          </div>
+          {payment.status === 'pending' && (
+            <div className="row" style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="auth-btn btn-sm"
+                disabled={act.busy}
+                onClick={() => void reviewPay('approved')}
+              >
+                تأكيد الدفع ✓
+              </button>
+              <button
+                type="button"
+                className="auth-btn auth-btn--ghost btn-sm"
+                disabled={act.busy}
+                onClick={() => void reviewPay('rejected')}
+              >
+                رفض الإيصال
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="row" style={{ marginTop: 8 }}>
         <select
           className="auth-input input-sm"
           value={status}
@@ -139,6 +223,8 @@ function Row({
 export function AdminOrders({ cur }: { cur: string }) {
   const { account } = useAuth();
   const actorName = account?.fullName || account?.phone || 'مدير النظام';
+  const [proofModal, setProofModal] = useState<string | null>(null);
+
   const q = useLoad(
     async () =>
       rows<Order>(
@@ -163,8 +249,33 @@ export function AdminOrders({ cur }: { cur: string }) {
     [],
     20000,
   );
+  const paymentsQ = useLoad(
+    async () =>
+      rows<PaymentRow>(
+        await sb()
+          .from('order_payments')
+          .select('order_id, method, proof_url, status')
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ),
+    [],
+    20000,
+  );
 
-  useOrdersRealtime(() => q.reload(), true);
+  useOrdersRealtime(async () => {
+    await q.reload();
+    await paymentsQ.reload();
+  }, true);
+
+  const payMap = new Map<string, PaymentRow>();
+  for (const p of paymentsQ.data ?? []) {
+    payMap.set(p.order_id, p);
+  }
+
+  async function reloadAll() {
+    await q.reload();
+    await paymentsQ.reload();
+  }
 
   return (
     <div className="page">
@@ -177,10 +288,33 @@ export function AdminOrders({ cur }: { cur: string }) {
           cur={cur}
           actorName={actorName}
           drivers={driversQ.data ?? []}
-          onChanged={q.reload}
+          payment={payMap.get(o.id)}
+          onOpenProof={setProofModal}
+          onChanged={reloadAll}
         />
       ))}
       {!q.loading && (q.data ?? []).length === 0 && <p className="auth-muted">ما في طلبات.</p>}
+
+      {proofModal && (
+        <div className="sheet-backdrop" onClick={() => setProofModal(null)}>
+          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+            <strong style={{ display: 'block', marginBottom: 10 }}>إيصال تحويل شام كاش</strong>
+            <img
+              src={proofModal}
+              alt="إيصال التحويل"
+              style={{ width: '100%', maxHeight: '65dvh', objectFit: 'contain', borderRadius: 12 }}
+            />
+            <button
+              type="button"
+              className="auth-btn auth-btn--ghost"
+              style={{ marginTop: 12 }}
+              onClick={() => setProofModal(null)}
+            >
+              إغلاق
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

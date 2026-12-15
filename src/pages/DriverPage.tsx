@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useSettings } from '@/features/settings/useSettings';
 import { sb, rows, setOrderStatus } from '@/lib/api';
@@ -20,6 +20,10 @@ interface ShiftRow {
 interface LedgerRow {
   id: string;
   amount: number;
+}
+
+interface WakeLockSentinelLike {
+  release: () => Promise<void>;
 }
 
 function Card({
@@ -135,6 +139,29 @@ export function DriverPage() {
   const isOnline = shiftQ.data ?? false;
   const balance = walletQ.data ?? 0;
 
+  // منع إطفاء الشاشة (WakeLock) أثناء تفعيل الوردية
+  useEffect(() => {
+    let sentinel: WakeLockSentinelLike | null = null;
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
+    };
+    if (isOnline && nav.wakeLock) {
+      nav.wakeLock
+        .request('screen')
+        .then((s) => {
+          sentinel = s;
+        })
+        .catch(() => {
+          // تجاهل إذا لم يدعم الجهاز WakeLock
+        });
+    }
+    return () => {
+      if (sentinel) {
+        void sentinel.release().catch(() => {});
+      }
+    };
+  }, [isOnline]);
+
   async function toggleShift() {
     const next = !isOnline;
     if (next) playBeep();
@@ -185,7 +212,7 @@ export function DriverPage() {
           <div>
             <strong>حالة الوردية</strong>
             <div className="auth-muted" style={{ fontSize: 13 }}>
-              {isOnline ? '🟢 متصل — متاح لاستلام الطلبات' : '⚪ غير متصل — خارج الوردية'}
+              {isOnline ? '🟢 متصل — الشاشة مفعّلة للطلبات' : '⚪ غير متصل — خارج الوردية'}
             </div>
           </div>
           <button

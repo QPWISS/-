@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { useSettings } from '@/features/settings/useSettings';
-import { sb, one, setOrderStatus } from '@/lib/api';
+import { sb, one } from '@/lib/api';
+import { useOrdersRealtime } from '@/lib/realtime';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { fmtTime, money } from '@/lib/money';
 import { viewLink } from '@/lib/geo';
@@ -8,12 +9,27 @@ import { STATUS_LABELS, STATUS_STEPS, type Order } from '@/lib/types';
 import { ErrorBox, ItemsList, Loading, StatusBadge } from '@/components/common';
 import '@/styles/auth.css';
 import '@/styles/commerce.css';
+import '@/styles/mare-ui.css';
+
+interface PaymentRow {
+  order_id: string;
+  method: string;
+  proof_url: string | null;
+  status: string;
+}
+
+const PAY_STATUS_AR: Record<string, string> = {
+  pending: 'بانتظار مراجعة الإدارة',
+  approved: 'تم تأكيد الدفع ✓',
+  rejected: 'تم رفض الإثبات',
+};
 
 export function OrderPage() {
   const { orderId = '' } = useParams();
   const { settings } = useSettings();
   const cur = settings?.currency ?? '$';
   const act = useAction();
+
   const q = useLoad(
     async () =>
       one<Order>(
@@ -24,8 +40,22 @@ export function OrderPage() {
           .maybeSingle(),
       ),
     [orderId],
-    8000,
+    15000,
   );
+
+  const payQ = useLoad(
+    async () =>
+      one<PaymentRow>(
+        await sb().from('order_payments').select('*').eq('order_id', orderId).maybeSingle(),
+      ),
+    [orderId],
+    15000,
+  );
+
+  useOrdersRealtime(async () => {
+    await q.reload();
+    await payQ.reload();
+  }, false);
 
   if (q.loading) return <Loading />;
   const o = q.data;
@@ -39,9 +69,15 @@ export function OrderPage() {
     return e ? fmtTime(e.created_at) : '';
   };
 
+  const pay = payQ.data;
+  const isShamCash = pay?.method === 'shamcash';
+
   async function cancel() {
-    if (!window.confirm('إلغاء الطلب؟')) return;
-    const ok = await act.run(() => setOrderStatus(orderId, 'cancelled'));
+    if (!window.confirm('هل أنت متأكد من إلغاء الطلب؟')) return;
+    const ok = await act.run(async () => {
+      const { error } = await sb().rpc('cancel_my_order', { p_order_id: orderId });
+      if (error) throw error;
+    });
     if (ok) await q.reload();
   }
 
@@ -63,10 +99,7 @@ export function OrderPage() {
       ) : (
         <ol className="timeline">
           {STATUS_STEPS.map((s, i) => (
-            <li
-              key={s}
-              className={i < current ? 'done' : i === current ? 'current' : ''}
-            >
+            <li key={s} className={i < current ? 'done' : i === current ? 'current' : ''}>
               <span>{STATUS_LABELS[s]}</span>
               <small>{timeOf(s)}</small>
             </li>
@@ -84,11 +117,38 @@ export function OrderPage() {
         <span>{o.delivery_fee > 0 ? money(o.delivery_fee, cur) : 'مجاني'}</span>
       </div>
       <div className="sum sum--total">
-        <span>الإجمالي ({o.payment_status === 'paid' ? 'مدفوع' : 'دفع عند الاستلام'})</span>
+        <span>
+          الإجمالي (
+          {isShamCash
+            ? `شام كاش · ${PAY_STATUS_AR[pay.status] ?? pay.status}`
+            : o.payment_status === 'paid'
+              ? 'مدفوع'
+              : 'كاش عند الاستلام'}
+          )
+        </span>
         <span>{money(o.total, cur)}</span>
       </div>
 
-      <p className="auth-muted">
+      {isShamCash && pay.proof_url && (
+        <div className="ad-card" style={{ marginTop: 10 }}>
+          <strong className="ad-card__title">💳 إثبات دفع شام كاش</strong>
+          <p className="ad-card__sub">{PAY_STATUS_AR[pay.status] ?? pay.status}</p>
+          <img
+            src={pay.proof_url}
+            alt="إثبات التحويل"
+            style={{
+              width: '100%',
+              maxHeight: 200,
+              objectFit: 'contain',
+              borderRadius: 10,
+              marginTop: 8,
+              border: '1px solid var(--line)',
+            }}
+          />
+        </div>
+      )}
+
+      <p className="auth-muted" style={{ marginTop: 10 }}>
         التوصيل إلى: {o.address_details || 'الموقع على الخريطة'}{' '}
         <a className="auth-link" href={viewLink(o)} target="_blank" rel="noopener noreferrer">
           عرض
@@ -96,7 +156,7 @@ export function OrderPage() {
       </p>
       {o.stores?.phone && (
         <a className="auth-link" href={`tel:${o.stores.phone}`}>
-          اتصل بالمتجر
+          📞 اتصل بالمتجر
         </a>
       )}
       <ErrorBox message={act.error} />

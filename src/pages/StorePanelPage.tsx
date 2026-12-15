@@ -6,12 +6,14 @@ import { useAction, useLoad } from '@/lib/useLoad';
 import { isAdmin } from '@/lib/roles';
 import type { Store } from '@/lib/types';
 import { ErrorBox, Loading, Tabs } from '@/components/common';
+import { StoreBulkAdd } from '@/pages/store/StoreBulkAdd';
+import { StoreDriverAssign } from '@/pages/store/StoreDriverAssign';
 import { StoreOrders } from '@/pages/store/StoreOrders';
 import { StoreProducts } from '@/pages/store/StoreProducts';
 import '@/styles/auth.css';
 import '@/styles/commerce.css';
 
-type Tab = 'orders' | 'products';
+type Tab = 'orders' | 'assign' | 'products' | 'bulk';
 
 export function StorePanelPage() {
   const { session, account } = useAuth();
@@ -96,16 +98,17 @@ export function StorePanelPage() {
           <Tabs
             tabs={[
               { id: 'orders' as Tab, label: 'الطلبات' },
+              { id: 'assign' as Tab, label: 'تعيين سائق' },
               { id: 'products' as Tab, label: 'المنتجات' },
+              { id: 'bulk' as Tab, label: 'إضافة بالجملة' },
             ]}
             value={tab}
             onChange={setTab}
           />
-          {tab === 'orders' ? (
-            <StoreOrders storeId={current.id} cur={cur} />
-          ) : (
-            <StoreProducts storeId={current.id} cur={cur} />
-          )}
+          {tab === 'orders' && <StoreOrders storeId={current.id} cur={cur} />}
+          {tab === 'assign' && <StoreDriverAssign storeId={current.id} cur={cur} />}
+          {tab === 'products' && <StoreProducts storeId={current.id} cur={cur} />}
+          {tab === 'bulk' && <StoreBulkAdd storeId={current.id} />}
         </>
       )}
     </div>
