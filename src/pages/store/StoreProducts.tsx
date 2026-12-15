@@ -65,7 +65,16 @@ function ProductRow({
   return (
     <div className="product product--col">
       <div className="store-card__head">
-        <strong>{p.name}</strong>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {p.image_url && (
+            <img
+              src={p.image_url}
+              alt={p.name}
+              style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 10 }}
+            />
+          )}
+          <strong>{p.name}</strong>
+        </div>
         <span className={p.is_available ? 'badge badge--ready' : 'badge badge--cancelled'}>
           {p.is_available ? 'متوفر' : 'غير متوفر'}
         </span>
@@ -103,12 +112,16 @@ function ProductRow({
         >
           حذف
         </button>
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => void handleImageUpload(e)}
-          disabled={act.busy}
-        />
+        <label className="auth-btn auth-btn--ghost btn-sm" style={{ cursor: 'pointer' }}>
+          {p.image_url ? 'تغيير الصورة' : 'إضافة صورة'}
+          <input
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => void handleImageUpload(e)}
+            disabled={act.busy}
+          />
+        </label>
       </div>
       <ErrorBox message={act.error} />
     </div>
