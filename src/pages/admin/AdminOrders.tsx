@@ -2,33 +2,33 @@ import { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { sb, rows, setOrderStatus } from '@/lib/api';
 import { logAudit } from '@/lib/audit';
-import { normalizePhone } from '@/lib/phone';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { fmtTime, money } from '@/lib/money';
 import { STATUS_LABELS, type Order, type OrderStatus } from '@/lib/types';
 import { ErrorBox, Loading, StatusBadge } from '@/components/common';
 
-interface FoundDriver {
-  id: string;
-  full_name: string;
-  phone: string;
-  blocked: boolean;
-  roles: string[];
+interface DriverOption {
+  driver_id: string;
+  driver_name: string;
+  driver_phone: string;
+  is_online: boolean;
 }
 
 function Row({
   o,
   cur,
   actorName,
+  drivers,
   onChanged,
 }: {
   o: Order;
   cur: string;
   actorName: string;
+  drivers: DriverOption[];
   onChanged: () => Promise<void>;
 }) {
   const [status, setStatus] = useState<OrderStatus>(o.status);
-  const [driverPhone, setDriverPhone] = useState('');
+  const [selectedDriver, setSelectedDriver] = useState(o.driver_id ?? '');
   const [assignedMsg, setAssignedMsg] = useState('');
   const act = useAction();
 
@@ -48,20 +48,13 @@ function Row({
   }
 
   async function assignDriver() {
+    if (!selectedDriver) return;
     setAssignedMsg('');
+    const drv = drivers.find((d) => d.driver_id === selectedDriver);
     const ok = await act.run(async () => {
-      const p = normalizePhone(driverPhone);
-      if (!p) throw new Error('اكتب رقم هاتف السائق بشكل صحيح.');
-      const { data, error: findErr } = await sb().rpc('admin_find_user', { p_phone: p });
-      if (findErr) throw findErr;
-      const found = (data ?? null) as FoundDriver | null;
-      if (!found) throw new Error('ما في مستخدم بهذا الرقم.');
-      if (!found.roles.includes('driver')) throw new Error('هذا المستخدم ما عنده صلاحية سائق.');
-      if (found.blocked) throw new Error('حساب السائق موقوف.');
-
       const { error: assignErr } = await sb().rpc('admin_assign_driver', {
         p_order_id: o.id,
-        p_driver_id: found.id,
+        p_driver_id: selectedDriver,
       });
       if (assignErr) throw assignErr;
 
@@ -70,10 +63,12 @@ function Row({
         action: 'assign_driver',
         entityType: 'orders',
         entityId: String(o.order_no),
-        details: { driver_name: found.full_name, driver_phone: found.phone },
+        details: {
+          driver_name: drv?.driver_name ?? selectedDriver,
+          driver_phone: drv?.driver_phone ?? '',
+        },
       });
-      setAssignedMsg(`تم تعيين السائق: ${found.full_name} ✓`);
-      setDriverPhone('');
+      setAssignedMsg(`تم تعيين السائق: ${drv?.driver_name ?? '✓'}`);
     });
     if (ok) await onChanged();
   }
@@ -111,20 +106,27 @@ function Row({
         </button>
       </div>
       <div className="row" style={{ marginTop: 8 }}>
-        <input
-          className="auth-input auth-ltr input-sm"
-          type="tel"
-          placeholder="رقم هاتف السائق..."
-          value={driverPhone}
-          onChange={(e) => setDriverPhone(e.target.value)}
-        />
+        <select
+          className="auth-input input-sm"
+          value={selectedDriver}
+          onChange={(e) => setSelectedDriver(e.target.value)}
+        >
+          <option value="">
+            {drivers.length > 0 ? 'اختر سائقاً...' : 'لا يوجد سائقون مسجّلون بالوردية بعد'}
+          </option>
+          {drivers.map((d) => (
+            <option key={d.driver_id} value={d.driver_id}>
+              {d.is_online ? '🟢' : '⚪'} {d.driver_name || d.driver_phone}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           className="auth-btn auth-btn--ghost btn-sm"
-          disabled={act.busy || !driverPhone.trim()}
+          disabled={act.busy || !selectedDriver || selectedDriver === o.driver_id}
           onClick={() => void assignDriver()}
         >
-          تعيين سائق
+          تعيين
         </button>
       </div>
       {assignedMsg && <small className="auth-muted">{assignedMsg}</small>}
@@ -148,12 +150,32 @@ export function AdminOrders({ cur }: { cur: string }) {
     [],
     15000,
   );
+  const driversQ = useLoad(
+    async () =>
+      rows<DriverOption>(
+        await sb()
+          .from('driver_shifts')
+          .select('driver_id, driver_name, driver_phone, is_online')
+          .order('is_online', { ascending: false })
+          .order('updated_at', { ascending: false }),
+      ),
+    [],
+    15000,
+  );
+
   return (
     <div className="page">
       {q.loading && <Loading />}
-      <ErrorBox message={q.error} />
+      <ErrorBox message={q.error ?? driversQ.error} />
       {(q.data ?? []).map((o) => (
-        <Row key={o.id} o={o} cur={cur} actorName={actorName} onChanged={q.reload} />
+        <Row
+          key={o.id}
+          o={o}
+          cur={cur}
+          actorName={actorName}
+          drivers={driversQ.data ?? []}
+          onChanged={q.reload}
+        />
       ))}
       {!q.loading && (q.data ?? []).length === 0 && <p className="auth-muted">ما في طلبات.</p>}
     </div>

@@ -11,6 +11,16 @@ import { ErrorBox, ItemsList, Loading } from '@/components/common';
 import '@/styles/auth.css';
 import '@/styles/commerce.css';
 
+interface ShiftRow {
+  driver_id: string;
+  is_online: boolean;
+}
+
+interface LedgerRow {
+  id: string;
+  amount: number;
+}
+
 function Card({
   o,
   cur,
@@ -59,9 +69,34 @@ function Card({
 export function DriverPage() {
   const { session, account } = useAuth();
   const uid = session?.user.id ?? '';
+  const driverName = account?.fullName || account?.phone || 'سائق';
+  const driverPhone = account?.phone || '';
   const { settings } = useSettings();
   const cur = settings?.currency ?? '$';
   const act = useAction();
+
+  const shiftQ = useLoad(
+    async () => {
+      if (!uid) return false;
+      const list = rows<ShiftRow>(
+        await sb().from('driver_shifts').select('driver_id, is_online').eq('driver_id', uid),
+      );
+      return list[0]?.is_online ?? false;
+    },
+    [uid],
+  );
+
+  const walletQ = useLoad(
+    async () => {
+      if (!uid) return 0;
+      const list = rows<LedgerRow>(
+        await sb().from('driver_ledger').select('id, amount').eq('driver_id', uid),
+      );
+      return list.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    },
+    [uid],
+    15000,
+  );
 
   const available = useLoad(
     async () =>
@@ -76,6 +111,7 @@ export function DriverPage() {
     [],
     8000,
   );
+
   const mine = useLoad(
     async () =>
       rows<Order>(
@@ -90,26 +126,76 @@ export function DriverPage() {
     8000,
   );
 
+  const isOnline = shiftQ.data ?? false;
+  const balance = walletQ.data ?? 0;
+
+  async function toggleShift() {
+    const next = !isOnline;
+    const ok = await act.run(async () => {
+      const { error } = await sb().rpc('set_driver_shift', {
+        p_on: next,
+        p_name: driverName,
+        p_phone: driverPhone,
+      });
+      if (error) throw error;
+    });
+    if (ok) await shiftQ.reload();
+  }
+
   async function move(o: Order, to: 'on_the_way' | 'delivered') {
     const ok = await act.run(async () => {
       await setOrderStatus(o.id, to);
+      if (to === 'delivered') {
+        const { error: cashErr } = await sb().rpc('record_driver_cash', {
+          p_order_id: o.id,
+          p_order_no: o.order_no,
+          p_amount: o.total,
+          p_driver_name: driverName,
+        });
+        if (cashErr) throw cashErr;
+      }
       await logAudit({
-        actorName: account?.fullName || account?.phone || 'سائق',
+        actorName: driverName,
         action: to === 'on_the_way' ? 'driver_pickup' : 'driver_deliver',
         entityType: 'orders',
         entityId: String(o.order_no),
-        details: { order_id: o.id, to },
+        details: { order_id: o.id, to, total: o.total },
       });
     });
     if (ok) {
       await available.reload();
       await mine.reload();
+      await walletQ.reload();
     }
   }
 
   return (
     <div className="page">
       <h1 className="auth-title">لوحة السائق</h1>
+
+      <section className="auth-card">
+        <div className="store-card__head">
+          <div>
+            <strong>حالة الوردية</strong>
+            <div className="auth-muted" style={{ fontSize: 13 }}>
+              {isOnline ? '🟢 متصل — متاح لاستلام الطلبات' : '⚪ غير متصل — خارج الوردية'}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={isOnline ? 'auth-btn auth-btn--ghost btn-sm' : 'auth-btn btn-sm'}
+            disabled={act.busy || shiftQ.loading}
+            onClick={() => void toggleShift()}
+          >
+            {isOnline ? 'إنهاء الوردية' : 'بدء الوردية'}
+          </button>
+        </div>
+        <div className="sum sum--total" style={{ marginTop: 10 }}>
+          <span>رصيد الكاش بذمتك</span>
+          <span>{money(balance, cur)}</span>
+        </div>
+      </section>
+
       <ErrorBox message={available.error ?? mine.error ?? act.error} />
       <h2 className="auth-muted">طلباتي الحالية</h2>
       {mine.loading && <Loading />}
